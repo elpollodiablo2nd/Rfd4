@@ -1,0 +1,68 @@
+{
+  "project": "eda_a2_peptide_binder",
+  "device": "gpu",
+  "seed": 42,
+  "paths": {
+    "target_pdb": "data/eda_a2_trimer.pdb",
+    "workdir": "runs/eda_a2"
+  },
+  "target": {
+    "enabled": true,
+    "source": {
+      "pdb_id": "1RJ8",
+      "url": "https://files.rcsb.org/download/1RJ8.pdb",
+      "cache": "data/1rj8.pdb",
+      "chains": ["A", "B", "D"],
+      "relabel_chains": {"A": "A", "B": "B", "D": "C"}
+    },
+    "out_cif": null
+  },
+  "part1_rfd4": {
+    "enabled": true,
+    "setup": {
+      "repo_url": "https://github.com/RosettaCommons/RFD4-Proteina.git",
+      "repo_dir": "vendor/RFD4-Proteina",
+      "venv": "envs/part1",
+      "python": "3.12",
+      "cuda_version": "cu126",
+      "torch_version": "2.11.0"
+    },
+    "hf_ckpt_path": "nvidia/RFD4-Proteina",
+    "inference_experiment": null,
+    "design_name": "eda_a2_peptide_binder",
+    "binder_length": "10-20",
+    "contig": null,
+    "target_chains": null,
+    "target_residues": null,
+    "hotspot_res": "auto",
+    "max_hotspots": 8,
+    "num_replicates": 8,
+    "batch_size": 8,
+    "recycle_strategy": "medium/front_loaded",
+    "metrics_tags": ["ppi_refolding", "hotspot_conditioning"],
+    "extra_args": {}
+  },
+  "part2_evaluate": {
+    "enabled": false,
+    "input_glob": null,
+    "metrics_tags": ["ppi_refolding", "hotspot_conditioning"],
+    "extra_args": {}
+  },
+  "eval": {
+    "plddt_min": 0.7,
+    "ipae_max": 10.0,
+    "top_n": 10
+  },
+  "smoke": {
+    "paths": { "target_pdb": "data/example_target.pdb", "workdir": "runs/smoke" },
+    "target": { "source": null },
+    "part1_rfd4": {
+      "binder_length": "8-12",
+      "num_replicates": 2,
+      "batch_size": 2,
+      "metrics_tags": null,
+      "hotspot_res": ["A20"]
+    },
+    "eval": { "top_n": 5 }
+  }
+}
