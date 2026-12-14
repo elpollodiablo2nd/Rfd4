@@ -4,16 +4,15 @@ A reusable pipeline for de novo **peptide binder** discovery against a target
 structure with [RFD4-Proteina](https://github.com/RosettaCommons/RFD4-Proteina)
 (Baker Lab × NVIDIA GenAIR flow-matching model, sequence–structure co-design).
 
-Default target: the **EDA-A2 trimer from PDB 1RJ8** (chains A,B,D of the
-asymmetric unit = biological assembly 1, relabeled A,B,C), downloaded and
-extracted automatically on first run. Any other target works by changing
-`settings.json`.
+Point it at any target structure via `settings.json`: the pipeline downloads
+the PDB by `pdb_id`/`url` on first run, extracts and relabels the requested
+chains, and converts the structure to mmCIF.
 
 Stages (orchestrated by `run_pipeline.py`, configured by `settings.json`):
 
 1. **`target`** — ensure the target PDB exists (download from RCSB by `pdb_id` /
    `url` and extract+relabel `chains` if needed), convert PDB → mmCIF
-   (Biopython), resolve hotspot residues (`"auto"` = trimer interface residues,
+   (Biopython), resolve hotspot residues (`"auto"` = cross-chain interface residues,
    CA–CA ≤ 10 Å across chains; or an explicit list like `["A245"]`).
 2. **`generate`** (`part1_rfd4`) — build a YAML condition spec (binder contig +
    fixed target chains; `C_CRDGRP` backbone geometry, `C_SEQ` target sequence,
@@ -49,7 +48,7 @@ tests/test_pipeline.py   # CPU smoke tests (mocked heavy stages)
 data/example_target.pdb  # small example target (2KL8 chain A) for smoke tests
 ```
 
-Workdir layout (per run, e.g. `runs/eda_a2/`):
+Workdir layout (per run, e.g. `runs/my_target/`):
 
 ```
 0_target/target.pdb, target.cif, target_info.json
@@ -96,9 +95,9 @@ Run individual stages with `--stages setup,target,generate,score,eval` (or `all`
 - `paths.target_pdb` — where the prepared target PDB lives. If missing, the
   `target` stage creates it from `target.source`:
   - `target.source.pdb_id` / `url` — download (default
-    `https://files.rcsb.org/download/1RJ8.pdb`), cached at `target.source.cache`.
-  - `target.source.chains` + `relabel_chains` — extract the EDA-A2 trimer
-    (`["A","B","D"]` → `A,B,C`) or any other selection.
+    `https://files.rcsb.org/download/<pdb_id>.pdb`), cached at `target.source.cache`.
+  - `target.source.chains` + `relabel_chains` — extract and relabel any
+    chain selection (e.g. a homo-oligomer's biological assembly).
 - `part1_rfd4` —
   - `setup`: `repo_url`, `repo_dir`, `venv`, `python` (`3.12`),
     `cuda_version` (`cu126` default; `cu128`/`cu130` for newer drivers),
@@ -107,7 +106,7 @@ Run individual stages with `--stages setup,target,generate,score,eval` (or `all`
     (public repo, no token needed; downloaded on first use).
   - `binder_length` — diffused peptide binder length range, e.g. `10-20` →
     contig segment `10-20`. Alternatively set `contig` explicitly, e.g.
-    `"8-15, /0, A229-389, B229-389, C229-389"`.
+    `"8-15, /0, A17-131"`.
   - `target_chains` / `target_residues` — target segments in the contig
     (default: all chains and full residue ranges from the target stage).
   - `hotspot_res` — `"auto"` (interface residues, ≤ `max_hotspots`) or an
