@@ -18,7 +18,19 @@ from pathlib import Path
 import yaml
 
 from .setup import ensure_setup
-from .util import device_env, run_cmd, venv_bin
+from .util import device_env, load_env_file, run_cmd, venv_bin
+
+
+def stage_env(settings, cfg: dict) -> dict:
+    """Subprocess env for the generate stage: device env + optional env_file
+    (e.g. the AF3_IMAGE/AF3_MODEL_DIR/AF3_JAX_CACHE_DIR file printed by
+    RFD4-Proteina's download_assets.sh, needed by the refolding oracle)."""
+    env = device_env(settings.device)
+    env_file = cfg.get("env_file")
+    if env_file:
+        extra = load_env_file(settings.path(env_file))
+        env.update(extra)
+    return env
 
 
 def build_contig(cfg: dict, ctx: dict) -> str:
@@ -169,7 +181,7 @@ def run(settings, ctx: dict) -> dict:
 
     repo_dir = settings.path(cfg["setup"]["repo_dir"])
     cmd = build_command(settings, cfg, ctx, spec_path, out_dir)
-    run_cmd(cmd, cwd=repo_dir, env=device_env(settings.device), logger=logger,
+    run_cmd(cmd, cwd=repo_dir, env=stage_env(settings, cfg), logger=logger,
             dry_run=ctx["dry_run"])
     ctx["manifest"].append({
         "stage": "generate", "mode": "dry-run" if ctx["dry_run"] else "run",

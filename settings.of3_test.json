@@ -40,12 +40,14 @@
     "batch_size": 8,
     "recycle_strategy": "medium/front_loaded",
     "metrics_tags": ["ppi_refolding", "hotspot_conditioning"],
+    "env_file": null,
     "extra_args": {"metrics/refolding_oracles": "of3"}
   },
   "part2_evaluate": {
     "enabled": false,
     "input_glob": null,
     "metrics_tags": ["ppi_refolding", "hotspot_conditioning"],
+    "env_file": null,
     "extra_args": {"metrics/refolding_oracles": "of3"}
   },
   "eval": {

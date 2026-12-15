@@ -47,6 +47,18 @@ def device_env(device: str, base: Optional[dict] = None) -> dict:
     return env
 
 
+def load_env_file(path: Path) -> dict:
+    """Load KEY=VALUE lines from an env file (comments with #, quotes stripped)."""
+    env: dict[str, str] = {}
+    for line in Path(path).read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        env[key.strip()] = value.strip().strip('"').strip("'")
+    return env
+
+
 def run_cmd(
     cmd: Iterable[str],
     *,

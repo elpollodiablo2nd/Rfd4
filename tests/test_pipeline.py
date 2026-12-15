@@ -57,6 +57,18 @@ def test_pdb_to_cif_preserves_original_ids():
         assert sorted(r[ilasym] for r in rows) == sorted(r[iasym] for r in rows) == ["A", "A", "C"]
 
 
+def test_load_env_file():
+    from pipeline.util import load_env_file
+
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "oracle.env"
+        f.write_text('# oracle env\nAF3_IMAGE=/path/to/of3.sif\nAF3_MODEL_DIR="/path/with spaces"\n\nAF3_JAX_CACHE_DIR=/cache\n')
+        env = load_env_file(f)
+        assert env == {"AF3_IMAGE": "/path/to/of3.sif",
+                       "AF3_MODEL_DIR": "/path/with spaces",
+                       "AF3_JAX_CACHE_DIR": "/cache"}
+
+
 def test_hotspot_parse():
     assert parse_hotspot("A245") == ("A", 245)
     try:

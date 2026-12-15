@@ -144,8 +144,14 @@ uv run --group dev pytest tests/ -v
 
 ## Notes / troubleshooting
 
-- The `ppi_refolding` metric tag needs the AF3/OpenFold3 oracle environment;
-  the vendored repo can set it up with `bash vendor/RFD4-Proteina/scripts/setup_search_envs.sh`.
+- The `ppi_refolding` metric tag needs a structure-prediction **oracle**, which runs in
+  a separate Apptainer runtime (AF3/OF3 share the AF3 image). Set up once on a host with
+  Apptainer: `bash vendor/RFD4-Proteina/scripts/download_assets.sh <DATA_PATH>` (without
+  `--skip-of3` for OpenFold3) — it prints `AF3_IMAGE`, `AF3_MODEL_DIR` and
+  `AF3_JAX_CACHE_DIR` values to export. The pipeline forwards them to `rfd4-generate` /
+  `rfd4-evaluate` either from your exported environment or from a file: set
+  `part1_rfd4.env_file` (e.g. `oracle.env`) with `KEY=VALUE` lines. OF3 is selected with
+  `extra_args: {"metrics/refolding_oracles": "of3"}`; see `settings.of3_test.json`.
   Set `part1_rfd4.metrics_tags: null` to generate without any oracle.
 - The model checkpoint is fetched from the Hugging Face Hub
   (`nvidia/RFD4-Proteina`) on first `rfd4-generate` run; for gated repos set

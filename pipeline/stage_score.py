@@ -9,7 +9,17 @@ from __future__ import annotations
 from pathlib import Path
 
 from .setup import ensure_setup
-from .util import device_env, run_cmd, venv_bin
+from .util import device_env, load_env_file, run_cmd, venv_bin
+
+
+def stage_env(settings, cfg: dict) -> dict:
+    """Subprocess env for the score stage: device env + optional env_file
+    (oracle env such as AF3_IMAGE/AF3_MODEL_DIR when scoring with refolding)."""
+    env = device_env(settings.device)
+    env_file = cfg.get("env_file") or settings.get("part1_rfd4.env_file")
+    if env_file:
+        env.update(load_env_file(settings.path(env_file)))
+    return env
 
 
 def gather_inputs(settings, cfg: dict, ctx: dict) -> Path:
@@ -56,7 +66,7 @@ def run(settings, ctx: dict) -> Path | None:
         ensure_setup(settings, "part1_rfd4", logger, dry_run=ctx["dry_run"])
     repo_dir = settings.path(settings.require("part1_rfd4.setup.repo_dir"))
     cmd = build_command(settings, cfg, inputs, out_dir)
-    run_cmd(cmd, cwd=repo_dir, env=device_env(settings.device), logger=logger,
+    run_cmd(cmd, cwd=repo_dir, env=stage_env(settings, cfg), logger=logger,
             dry_run=ctx["dry_run"])
     ctx["manifest"].append({"stage": "score", "mode": "dry-run" if ctx["dry_run"] else "run",
                             "command": cmd, "cwd": str(repo_dir)})
