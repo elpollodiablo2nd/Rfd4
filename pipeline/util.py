@@ -198,12 +198,19 @@ def pdb_to_cif(pdb: Path, cif: Path) -> Path:
     io.set_structure(structure)
     cif.parent.mkdir(parents=True, exist_ok=True)
     io.save(str(cif))
-    _rewrite_label_seq_id(cif)
+    _rewrite_cif_labels(cif)
     return cif
 
 
-def _rewrite_label_seq_id(cif: Path) -> None:
-    """In the atom_site loop, set label_seq_id := auth_seq_id (original numbering)."""
+def _rewrite_cif_labels(cif: Path) -> None:
+    """In the atom_site loop, align label_* ids with the auth_* (PDB) ids.
+
+    Biopython writes label_seq_id as a per-chain sequential counter and
+    label_asym_id with its own letter scheme (A, C, E, ...), while RFD4-Proteina
+    resolves contig segments and sel() chain/res_id against label_seq_id /
+    label_asym_id. Rewrite both from the auth_* columns so the CIF speaks the
+    original PDB chain letters and residue numbers.
+    """
     lines = cif.read_text().splitlines()
     out: list[str] = []
     i = 0
@@ -215,14 +222,18 @@ def _rewrite_label_seq_id(cif: Path) -> None:
             while j < len(lines) and lines[j].startswith("_atom_site."):
                 header.append(lines[j].strip())
                 j += 1
-            if "_atom_site.label_seq_id" in header and "_atom_site.auth_seq_id" in header:
-                iseq = header.index("_atom_site.label_seq_id")
-                iauth = header.index("_atom_site.auth_seq_id")
+            mapping = {}
+            for label_col, auth_col in (("_atom_site.label_seq_id", "_atom_site.auth_seq_id"),
+                                        ("_atom_site.label_asym_id", "_atom_site.auth_asym_id")):
+                if label_col in header and auth_col in header:
+                    mapping[header.index(label_col)] = header.index(auth_col)
+            if mapping:
                 out.extend(lines[i:j])
                 k = j
                 while k < len(lines) and lines[k].split() and lines[k].split()[0] in ("ATOM", "HETATM"):
                     fields = lines[k].split()
-                    fields[iseq] = fields[iauth]
+                    for dst, src in mapping.items():
+                        fields[dst] = fields[src]
                     out.append(" ".join(fields))
                     k += 1
                 i = k
