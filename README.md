@@ -153,8 +153,14 @@ AF3 Apptainer image. One-time setup on the GPU host:
    cd ~
    wget https://github.com/apptainer/apptainer/releases/download/v1.4.3/apptainer_1.4.3_amd64.deb
    dpkg -x apptainer_1.4.3_amd64.deb ~/apptainer-root     # extract only, do not install
+   # the extracted binary resolves its config relative to itself (usr/etc/...),
+   # while dpkg -x put it at etc/... — bridge the two layouts:
+   mkdir -p ~/apptainer-root/usr
+   ln -sfn ../etc ~/apptainer-root/usr/etc
+   [ -d ~/apptainer-root/var ] && ln -sfn ../var ~/apptainer-root/usr/var
    export PATH="$HOME/apptainer-root/usr/bin:$PATH"
    apptainer --version
+   apptainer exec docker://hello-world true              # verify rootless run works
    ```
    (Alternative: `conda install -c conda-forge apptainer`.) Rootless mode needs unprivileged
    user namespaces, enabled by default on Ubuntu and Debian; verify with
