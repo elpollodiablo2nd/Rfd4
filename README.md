@@ -142,6 +142,33 @@ Outputs in `<workdir>/3_eval/`: `metrics.csv`, `summary.json`,
 uv run --group dev pytest tests/ -v
 ```
 
+## Setting up the OF3 refolding oracle (step by step)
+
+The `ppi_refolding` metric runs designs through an OpenFold3 oracle that executes in an
+AF3 Apptainer image. One-time setup on the GPU host:
+
+1. Install Apptainer: `sudo apt install apptainer` (or see https://apptainer.org).
+2. Pick a data dir, e.g. `export DATA_PATH=$HOME/rfd4_data`.
+3. Download the OF3 runtime image + weights (CUDA 12 for an RTX 4090) with the `hf` CLI
+   from the part1 venv on PATH:
+   ```bash
+   export PATH="$PWD/envs/part1/bin:$PATH"   # provides hf
+   bash vendor/RFD4-Proteina/scripts/download_assets.sh "$DATA_PATH" --cuda 12
+   ```
+   (~5 GB image + ~1.4 GB weights). It ends by printing three `export` lines.
+4. Save those lines as `oracle.env` in the repo root:
+   ```bash
+   cat > oracle.env <<'EOF'
+   AF3_IMAGE="$DATA_PATH/<of3 runtime .sif>"
+   AF3_MODEL_DIR="$DATA_PATH/openfold3/weights"
+   AF3_JAX_CACHE_DIR="$DATA_PATH/openfold3/jax_cache"
+   EOF
+   ```
+5. Point the pipeline at it: set `"env_file": "oracle.env"` under `part1_rfd4` (and
+   `part2_evaluate`) in `settings.of3_test.json`. `metrics/refolding_oracles=of3` is
+   already set there via `extra_args`.
+6. Run: `uv run python run_pipeline.py --settings settings.of3_test.json --device gpu`
+
 ## Notes / troubleshooting
 
 - The `ppi_refolding` metric tag needs a structure-prediction **oracle**, which runs in

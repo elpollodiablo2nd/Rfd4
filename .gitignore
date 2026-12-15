@@ -11,3 +11,4 @@ runs/
 # downloaded/derived target structures (recreated by the target stage)
 data/1rj8.pdb
 data/eda_a2_trimer.pdb
+oracle.env
