@@ -22,7 +22,12 @@ from .util import device_env, run_cmd, venv_bin
 
 
 def build_contig(cfg: dict, ctx: dict) -> str:
-    """RFD4 contig string, e.g. '10-20, /0, A229-389, B229-389, C229-389'."""
+    """RFD4 contig string, e.g. '10-20, /0, A248-389, /0, B248-389, /0, C248-389'.
+
+    Each preserved segment from a different original chain needs a '/0' chain
+    break between them, otherwise RFD4 rejects the contig ("an output chain
+    mixes preserved segments from multiple original chains ... with no /0").
+    """
     contig = cfg.get("contig")
     if contig:
         return str(contig)
@@ -44,7 +49,7 @@ def build_contig(cfg: dict, ctx: dict) -> str:
     if not segments:
         raise ValueError("No target chains known; run the target stage first or "
                          "set part1_rfd4.target_chains/target_residues")
-    return f"{binder}, /0, " + ", ".join(segments)
+    return f"{binder}, /0, " + ", /0, ".join(segments)
 
 
 def build_spec(cfg: dict, ctx: dict, target_cif: Path) -> dict:

@@ -70,7 +70,7 @@ def test_contig_and_spec():
                                      "C": {"spec": "229-389"}},
            "hotspot_res": ["A245", "B300"]}
     contig = build_contig(cfg, ctx)
-    assert contig == "10-20, /0, A229-389, B229-389, C229-389"
+    assert contig == "10-20, /0, A229-389, /0, B229-389, /0, C229-389"
     spec = build_spec(cfg, ctx, Path("/tmp/target.cif"))
     body = spec["test_binder"]
     assert body["input"] == "/tmp/target.cif"
