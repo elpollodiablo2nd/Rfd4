@@ -35,6 +35,24 @@ def _write_pdb(path, chains_res: dict[str, list[tuple[int, float]]]):
         fh.write("END\n")
 
 
+def test_pdb_to_cif_preserves_original_numbering():
+    # RFD4 resolves contig res_id against mmCIF label_seq_id; it must carry the
+    # original PDB numbering (auth_seq_id), not a per-chain sequential counter
+    from pipeline.util import pdb_to_cif
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pdb = Path(tmp) / "t.pdb"
+        _write_pdb(pdb, {"A": [(248, 0.0), (249, 5.0), (389, 9.0)]})
+        cif = pdb_to_cif(pdb, Path(tmp) / "t.cif")
+        text = cif.read_text()
+        rows = [l.split() for l in text.splitlines()
+                if l.split() and l.split()[0] == "ATOM"]
+        cols = [l.strip() for l in text.splitlines() if l.startswith("_atom_site.")]
+        iseq = cols.index("_atom_site.label_seq_id")
+        iauth = cols.index("_atom_site.auth_seq_id")
+        assert [r[iseq] for r in rows] == [r[iauth] for r in rows] == ["248", "249", "389"]
+
+
 def test_hotspot_parse():
     assert parse_hotspot("A245") == ("A", 245)
     try:

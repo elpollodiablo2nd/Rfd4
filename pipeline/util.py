@@ -183,7 +183,14 @@ def write_pdb_subset(src: Path, dst: Path, chains: list[str],
 
 
 def pdb_to_cif(pdb: Path, cif: Path) -> Path:
-    """Convert a PDB file to mmCIF with Biopython (RFD4-Proteina inputs are CIF)."""
+    """Convert a PDB file to mmCIF with Biopython (RFD4-Proteina inputs are CIF).
+
+    Biopython writes label_seq_id as a per-chain sequential counter while keeping
+    the original PDB numbering only in auth_seq_id. RFD4-Proteina resolves
+    contig/conditions res_id against label_seq_id, so rewrite label_seq_id to
+    the auth_seq_id (original PDB numbering) to keep contigs and hotspots in
+    the numbering users see in the PDB.
+    """
     from Bio.PDB import MMCIFIO, PDBParser
 
     structure = PDBParser(QUIET=True).get_structure(pdb.stem, str(pdb))
@@ -191,7 +198,38 @@ def pdb_to_cif(pdb: Path, cif: Path) -> Path:
     io.set_structure(structure)
     cif.parent.mkdir(parents=True, exist_ok=True)
     io.save(str(cif))
+    _rewrite_label_seq_id(cif)
     return cif
+
+
+def _rewrite_label_seq_id(cif: Path) -> None:
+    """In the atom_site loop, set label_seq_id := auth_seq_id (original numbering)."""
+    lines = cif.read_text().splitlines()
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.strip() == "loop_":
+            j = i + 1
+            header: list[str] = []
+            while j < len(lines) and lines[j].startswith("_atom_site."):
+                header.append(lines[j].strip())
+                j += 1
+            if "_atom_site.label_seq_id" in header and "_atom_site.auth_seq_id" in header:
+                iseq = header.index("_atom_site.label_seq_id")
+                iauth = header.index("_atom_site.auth_seq_id")
+                out.extend(lines[i:j])
+                k = j
+                while k < len(lines) and lines[k].split() and lines[k].split()[0] in ("ATOM", "HETATM"):
+                    fields = lines[k].split()
+                    fields[iseq] = fields[iauth]
+                    out.append(" ".join(fields))
+                    k += 1
+                i = k
+                continue
+        out.append(line)
+        i += 1
+    cif.write_text("\n".join(out) + "\n")
 
 
 def parse_residue_range(spec: str) -> tuple[int, int]:
