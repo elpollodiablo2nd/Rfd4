@@ -147,7 +147,20 @@ uv run --group dev pytest tests/ -v
 The `ppi_refolding` metric runs designs through an OpenFold3 oracle that executes in an
 AF3 Apptainer image. One-time setup on the GPU host:
 
-1. Install Apptainer: `sudo apt install apptainer` (or see https://apptainer.org).
+1. Install Apptainer. With root: `sudo apt install apptainer`. **Without sudo** (rootless
+   install, no system changes needed):
+   ```bash
+   cd ~
+   wget https://github.com/apptainer/apptainer/releases/download/v1.4.3/apptainer_1.4.3_amd64.deb
+   dpkg -x apptainer_1.4.3_amd64.deb ~/apptainer-root     # extract only, do not install
+   export PATH="$HOME/apptainer-root/usr/bin:$PATH"
+   apptainer --version
+   ```
+   (Alternative: `conda install -c conda-forge apptainer`.) Rootless mode needs unprivileged
+   user namespaces, enabled by default on Ubuntu and Debian; verify with
+   `apptainer exec docker://hello-world true`. If your kernel blocks them, fall back to the
+   AF2 oracle: `metrics/refolding_oracles=af2` with `AF2_RUNTIME_BACKEND=docker` and a docker
+   image as `AF2_IMAGE` (docker is at /usr/bin/docker).
 2. Pick a data dir, e.g. `export DATA_PATH=$HOME/rfd4_data`.
 3. Download the OF3 runtime image + weights (CUDA 12 for an RTX 4090) with the `hf` CLI
    from the part1 venv on PATH:
