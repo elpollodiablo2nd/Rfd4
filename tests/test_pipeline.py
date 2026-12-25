@@ -8,16 +8,20 @@ or directly:
 from __future__ import annotations
 
 import json
+import logging
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from pipeline import metrics  # noqa: E402
+from pipeline import metrics, stage_target  # noqa: E402
+from pipeline.config import load_settings  # noqa: E402
 from pipeline.stage_generate import build_contig, build_spec  # noqa: E402
+from pipeline.stage_score import gather_inputs  # noqa: E402
 from pipeline.stage_target import auto_hotspots  # noqa: E402
 from pipeline.util import (parse_hotspot, pdb_chain_ids,  # noqa: E402
                            write_pdb_subset)
@@ -115,6 +119,73 @@ def test_contig_and_spec():
     assert "sel('A/*/245')" in hot_selects and "sel('B/*/300')" in hot_selects
     # explicit contig wins
     assert build_contig({"contig": "8-12, /0, A1-79"}, ctx) == "8-12, /0, A1-79"
+
+
+def test_target_disabled_skips_stage():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        settings_path = root / "settings.json"
+        settings_path.write_text(json.dumps({
+            "paths": {"target_pdb": "missing.pdb", "workdir": str(root / "run")},
+            "target": {"enabled": False},
+        }))
+        settings = load_settings(settings_path)
+        ctx = {"logger": logging.getLogger("test"), "dry_run": False,
+               "mock": None, "manifest": []}
+        assert stage_target.run(settings, ctx) == {}
+        assert ctx["manifest"] == []
+        assert not (root / "run" / "0_target").exists()
+
+
+def test_score_gather_inputs():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        inputs = root / "inputs"
+        inputs.mkdir()
+        (inputs / "a.cif").write_text("data_a\n")
+        (inputs / "b.cif").write_text("data_b\n")
+        settings = SimpleNamespace(root=root, stage_dir=lambda name: root / name)
+        assert gather_inputs(settings, {"input_glob": str(inputs)}, {}) == inputs
+        assert gather_inputs(settings, {"input_glob": "inputs/*.cif"}, {}) == inputs
+        try:
+            gather_inputs(settings, {"input_glob": "inputs/*.pdb"}, {})
+            raise AssertionError("expected FileNotFoundError")
+        except FileNotFoundError:
+            pass
+
+
+def _eval_settings(root: Path) -> SimpleNamespace:
+    return SimpleNamespace(
+        get=lambda dotted, default=None: {} if dotted == "eval" else default,
+        stage_dir=lambda name: root / name,
+        workdir=root,
+    )
+
+
+def _eval_ctx(csv_path: Path) -> dict:
+    return {"logger": logging.getLogger("test"), "score_metrics_csv": csv_path,
+            "generate_cifs": [], "manifest": []}
+
+
+def test_eval_empty_metrics_csv():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        csv_path = root / "per_example_metrics.csv"
+        csv_path.write_text("design,plddt,ipae\n")
+        ctx = _eval_ctx(csv_path)
+        assert metrics.evaluate(_eval_settings(root), ctx) == []
+        assert ctx["eval_rows"] == []
+
+
+def test_eval_does_not_treat_max_pae_as_ipae():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        csv_path = root / "per_example_metrics.csv"
+        csv_path.write_text("design,plddt,max_pae\nexample,0.9,5.0\n")
+        rows = metrics.evaluate(_eval_settings(root), _eval_ctx(csv_path))
+        assert len(rows) == 1
+        assert rows[0]["ipae"] is None
+        assert rows[0]["pass"] is True
 
 
 def run_pipeline(args: list[str]) -> subprocess.CompletedProcess:
