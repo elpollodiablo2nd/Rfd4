@@ -62,10 +62,14 @@ def evaluate(settings, ctx: dict) -> list[dict]:
     logger.info("[eval] reading metrics from %s", metrics_csv)
 
     raw_rows = load_metrics_csv(Path(metrics_csv))
-    fieldnames = list(raw_rows[0].keys()) if raw_rows else []
+    if not raw_rows:
+        logger.warning("[eval] metrics CSV %s contains no data rows; nothing to evaluate", metrics_csv)
+        ctx["eval_rows"] = []
+        return []
+    fieldnames = list(raw_rows[0].keys())
     design_col = find_column(fieldnames, "design", "name", "sample", "example") or fieldnames[0]
     plddt_col = find_column(fieldnames, "plddt")
-    ipae_col = find_column(fieldnames, "ipae", "i_pae", "pae")
+    ipae_col = find_column(fieldnames, "ipae", "i_pae", "interface_pae")
     if ipae_col is None:
         logger.warning("[eval] no ipAE/PAE column found; pass = pLDDT > %s only", plddt_min)
 

@@ -108,8 +108,8 @@ def run(settings, ctx: dict) -> dict:
     logger = ctx["logger"]
     cfg = settings.get("target", {})
     if not cfg.get("enabled", True):
-        logger.info("[target] disabled, expecting an existing target PDB")
-    workdir = settings.workdir
+        logger.info("[target] disabled, skipping")
+        return {}
     stage = settings.stage_dir("0_target")
     stage.mkdir(parents=True, exist_ok=True)
 

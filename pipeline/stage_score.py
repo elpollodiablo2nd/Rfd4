@@ -6,6 +6,7 @@ Outputs: <workdir>/2_score/rfd4_eval/evaluation_metrics/per_example_metrics.csv.
 """
 from __future__ import annotations
 
+import glob
 from pathlib import Path
 
 from .setup import ensure_setup
@@ -28,7 +29,17 @@ def gather_inputs(settings, cfg: dict, ctx: dict) -> Path:
         p = Path(pattern)
         if not p.is_absolute():
             p = settings.root / p
-        return p.parent if p.is_dir() else p
+        if p.is_dir():
+            return p
+        matches = sorted(
+            Path(match) for match in glob.glob(str(p)) if Path(match).is_file()
+        )
+        if not matches:
+            raise FileNotFoundError(f"No inputs match part2_evaluate.input_glob: {pattern}")
+        parents = {match.parent for match in matches}
+        if len(parents) != 1:
+            raise ValueError("part2_evaluate.input_glob must match inputs in one directory")
+        return parents.pop()
     return settings.stage_dir("1_generate") / "rfd4" / "inference_samples"
 
 

@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 from .setup import ensure_setup
-from .util import device_env, load_env_file, run_cmd, venv_bin
+from .util import device_env, load_env_file, parse_hotspot, run_cmd, venv_bin
 
 
 def stage_env(settings, cfg: dict) -> dict:
@@ -77,7 +77,7 @@ def build_spec(cfg: dict, ctx: dict, target_cif: Path) -> dict:
     if hotspots:
         selects = []
         for h in hotspots:
-            ch, resi = h[0], h[1:]
+            ch, resi = parse_hotspot(h)
             selects.append({"select": f"sel('{ch}/*/{resi}')"})
         conditions["C_HOT"] = {"true": selects}
     name = str(cfg.get("design_name", "binder"))
